@@ -56,6 +56,8 @@ tts:
   elevenlabs:
     voice_id: "pNInz6obpgDQGcFmaJgB"  # Adam
     model_id: "eleven_multilingual_v2"
+    # speed: 1.0                # 0.7 - 1.2, sent as VoiceSettings.speed (sync + streaming)
+    # style: 0                  # 0 - 1, VoiceSettings.style (expressiveness); invalid values warn and are ignored
   openai:
     model: "gpt-4o-mini-tts"
     voice: ""                   # unset: marin for gpt-*-tts on OpenAI or Nous, alloy for tts-1/tts-1-hd and a custom base_url. gpt-4o-mini-tts: marin, cedar, alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse (tts-1 has no marin/cedar)
