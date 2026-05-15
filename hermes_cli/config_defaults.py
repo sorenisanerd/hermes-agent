@@ -1074,7 +1074,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
         "elevenlabs": {
             "voice_id": "pNInz6obpgDQGcFmaJgB",  # Adam
-            "model_id": "eleven_multilingual_v2",
+            "model_id": "eleven_multilingual_v2", "speed": 1.0, "style": 0,  # -> VoiceSettings
         },
         "openai": {
             "model": "gpt-4o-mini-tts",
