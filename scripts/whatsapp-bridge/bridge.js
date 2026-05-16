@@ -449,6 +449,7 @@ function decryptHealthEvent() {
 
 let sock = null;
 let connectionState = 'disconnected';
+let presenceHeartbeat = null;
 
 function emitPairEvent(event) {
   if (!PAIR_JSON) return;
@@ -492,9 +493,9 @@ async function startSocket() {
     printQRInTerminal: false,
     browser: ['Hermes Agent', 'Chrome', '120.0'],
     syncFullHistory: false,
-    markOnlineOnConnect: false,
     // Successes are counted where libsignal decrypts, not from upserts (Baileys also upserts local notices).
     makeSignalRepository: (...args) => decryptHealth.wrapRepository(DEFAULT_CONNECTION_CONFIG.makeSignalRepository(...args)),
+    markOnlineOnConnect: true,
     // Required for Baileys 7.x: without this, incoming messages that need
     // E2EE session re-establishment are silently dropped (msg.message === null)
     getMessage: async (key) => {
@@ -548,6 +549,12 @@ async function startSocket() {
       const reason = new Boom(lastDisconnect?.error)?.output?.statusCode;
       connectionState = 'disconnected';
 
+      // Clear presence heartbeat on disconnect
+      if (presenceHeartbeat) {
+        clearInterval(presenceHeartbeat);
+        presenceHeartbeat = null;
+      }
+
       if (reason === DisconnectReason.loggedOut) {
         emitPairEvent({ event: 'error', error: 'logged_out', reason });
         if (!PAIR_JSON) {
@@ -596,6 +603,15 @@ async function startSocket() {
       if (!PAIR_JSON) {
         console.log('✅ WhatsApp connected!');
       }
+
+      // Mark as available so the account shows as online
+      sock.sendPresenceUpdate('available').catch(() => {});
+
+      // Refresh presence periodically so online status doesn't fade
+      if (presenceHeartbeat) clearInterval(presenceHeartbeat);
+      presenceHeartbeat = setInterval(() => {
+        sock?.sendPresenceUpdate('available').catch(() => {});
+      }, 30000);
       if (PAIR_ONLY) {
         if (!PAIR_JSON) {
           console.log('✅ Pairing complete. Credentials saved.');
