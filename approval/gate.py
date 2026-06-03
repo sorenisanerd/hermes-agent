@@ -41,7 +41,7 @@ from approval.floors import (
 from approval.gateway_wait import _await_gateway_decision
 from approval.provenance import allowlisted_result, preapproved_result
 from approval.prompt import _present_with_selected_transport, _transport_choice, prompt_dangerous_approval
-from approval.smart import _smart_verdict
+from approval.smart import _smart_approve, _smart_verdict
 
 logger = logging.getLogger(__name__)
 
@@ -820,6 +820,37 @@ def _unattended_scan(contexts: list[_Unattended] | None = None) -> tuple[list[_U
     return contexts, denial
 
 
+def _unattended_smart(command: str, ctx: _Unattended) -> dict | None:
+    """Smart-mode handling for cron (``cron_mode: smart``): whatever deny mode would block is
+    assessed by the guardian LLM instead of a binary deny. APPROVE allows; DENY/ESCALATE block.
+    None = allow."""
+    if ctx.mode() != "smart":
+        return None
+    pending = _unapproved_findings(command, _is_permanently_approved)
+    if pending is not None:
+        description = pending[1]
+    elif ctx.person_asked:
+        return None
+    else:
+        writes = [key for key in detect_remote_writes(command) if not _is_permanently_approved(key)]
+        if not writes:
+            return None
+        description = "; ".join(writes)
+    verdict = _smart_approve(command, description)
+    if verdict == "approve":
+        logger.debug("Smart approval (cron): auto-approved '%s' (%s)", command[:60], description)
+        return None
+    return {
+        "approved": False,
+        "message": (
+            f"BLOCKED by smart approval: Command flagged ({description}) in a cron job and the "
+            f"auxiliary LLM assessed it as potentially harmful. "
+            f"{ctx.clause[0].upper()}{ctx.clause[1:]}. "
+            f"Find an alternative approach that avoids this command."
+        ),
+    }
+
+
 def _unattended_clause() -> str:
     """Why nobody can approve in the ``unattended`` context: its platform, else what started its turn."""
     if _is_unattended_platform_approval_context():
@@ -1532,6 +1563,10 @@ def check_all_command_guards(command: str, env_type: str,
             result = _unattended_deny(command, ctx)
             if result is not None:
                 return result
+            if ctx.name == "cron" and ctx.mode() == "smart":
+                result = _unattended_smart(command, ctx)
+                if result is not None:
+                    return result
         return _approved()
 
     session_key = get_current_session_key()

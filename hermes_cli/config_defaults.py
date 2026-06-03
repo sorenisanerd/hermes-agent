@@ -1603,7 +1603,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     #   cron job, a -q session (HERMES_INTERACTIVE=1 but nobody to answer), an unattended platform
     #   (webhook, msgraph_webhook, api_server) or a Kanban/process/delegation wake turn hits one. deny
     #   blocks instantly (and, except a person's own -q, refuses gh pr merge, gh api writes, a push to main) instead of
-    #   waiting out the timeout and failing closed.
+    #   waiting out the timeout and failing closed (cron_mode also accepts smart: the auxiliary LLM judges each flagged command; APPROVE runs it, DENY/ESCALATE block).
     # timeout: seconds before an unanswered prompt fails closed (CLI and gateway). 60s
     #   proved too tight for Telegram/Discord push notifications, hence 300.
     "approvals": {

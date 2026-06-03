@@ -411,8 +411,11 @@ def _binary_approval_mode(key: str) -> str:
 
 
 def _get_cron_approval_mode() -> str:
-    """Read the cron approval mode from config. Returns 'deny' or 'approve'."""
-    return _binary_approval_mode("cron_mode")
+    """Read the cron approval mode from config. Returns 'deny', 'approve', or 'smart'."""
+    mode = str((_get_approval_config() or {}).get("cron_mode", "deny")).lower().strip()
+    if mode == "smart":
+        return "smart"
+    return "approve" if mode in {"approve", "off", "allow", "yes"} else "deny"
 
 
 def _get_single_query_approval_mode() -> str:
