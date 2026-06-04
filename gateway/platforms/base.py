@@ -23,7 +23,7 @@ from gateway.platforms.base_log_safety import _log_safe_path, describe_proxy_err
 from gateway.platforms.base_image_sniff import _looks_like_image
 from gateway.platforms.base_media_flags import pad_inline_flags
 from gateway.platforms.base_kanban_media import _kanban_attachment_roots, _kanban_board_db_paths
-from gateway.runtime_footer import footer_onto_photo_caption, send_footer_unless_captioned
+from gateway.runtime_footer import footer_onto_photo_caption, send_footer_unless_captioned, strip_runtime_footer
 from gateway.platforms.session_model import _SessionModelSettingsMixin
 from utils import normalize_proxy_url, unlink_files_older_than
 from agent.file_safety import is_project_env_basename
@@ -2986,14 +2986,14 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
 
     def prepare_tts_text(self, text: str) -> str:
         """Chat Markdown -> transcript-like spoken script (reasoning blocks removed,
-        headings/bullets flattened, units expanded). Chunking and delivery limits are the TTS tool's
-        job."""
+        headings/bullets flattened, units expanded); the runtime footer is stripped first so it is
+        never spoken aloud. Chunking and delivery limits are the TTS tool's job."""
         try:
             from speech.synthesis.text_normalize import prepare_spoken_text
-            return prepare_spoken_text(text, max_chars=None)
+            return prepare_spoken_text(strip_runtime_footer(text), max_chars=None)
         except Exception:
             # Keep auto-TTS best-effort if the normalizer ever fails.
-            text = re.sub(r'<think[\s>].*?</think>', ' ', text, flags=re.DOTALL)
+            text = re.sub(r'<think[\s>].*?</think>', ' ', strip_runtime_footer(text), flags=re.DOTALL)
             return re.sub(r'[*_`#\[\]()]', '', text).strip()
 
     async def play_tts(self, chat_id: str, audio_path: str, **kwargs) -> SendResult:
