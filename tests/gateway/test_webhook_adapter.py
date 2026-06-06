@@ -907,6 +907,54 @@ class TestWebhookSilenceSuppression:
         assert result.success is True
         target.send.assert_not_awaited()
 
+    @pytest.mark.asyncio
+    async def test_narration_token_is_not_delivered(self):
+        """The cron-style narration tokens (``silent``, ``no response``, 🔇) are
+        filtered too, not just the bracketed ``[SILENT]`` protocol marker."""
+        adapter, target, chat_id = self._adapter_with_mock_target()
+
+        for token in ("silent", "no response", "🔇"):
+            result = await adapter.send(chat_id, token)
+            assert result.success is True
+        target.send.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_footer_is_stripped_before_silence_detection(self):
+        """A silence marker with the runtime footer appended (``silent\\n\\n
+        model · 5% · ~/path``) must still be filtered — the footer is added
+        after the agent's response but before send()."""
+        adapter, target, chat_id = self._adapter_with_mock_target()
+
+        result = await adapter.send(
+            chat_id, "silent\n\ngpt-5.4 · 5% · ~/projects"
+        )
+
+        assert result.success is True
+        target.send.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_filter_disabled_via_config_delivers(self):
+        """gateway.filter_silence_narration: false turns the filter off, so even an
+        explicit silence marker is delivered (operator opted out)."""
+        adapter, target, chat_id = self._adapter_with_mock_target()
+        with patch("gateway.warning_notifications.effective_user_config",
+                   return_value={"gateway": {"filter_silence_narration": False}}):
+            result = await adapter.send(chat_id, "[SILENT]")
+
+        assert result.success is True
+        target.send.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_filter_default_on_filters(self):
+        """With no explicit setting the filter defaults on."""
+        adapter, target, chat_id = self._adapter_with_mock_target()
+        with patch("gateway.warning_notifications.effective_user_config", return_value={}):
+            result = await adapter.send(chat_id, "[SILENT]")
+
+        assert result.success is True
+        target.send.assert_not_awaited()
+
+
 
 # ===================================================================
 # Delivery info cleanup
