@@ -347,6 +347,19 @@ class GatewaySessionCommandsMixin:
         _title_arg = event.get_command_args().strip()
         if _title_arg and self.persistence is not None and new_entry:
             header = await self._reset_titled_header(header, new_entry.session_id, _title_arg)
+        # Add a recovery hint so the user knows how to get back to the old session.
+        # ``persistence`` lives on the composed runner, not this mixin.
+        _store = getattr(self, "persistence", None)
+        if _old_sid and _store is not None:
+            try:
+                _old_title = await _store.aio.sessions.get_title(_old_sid)
+                if _old_title:
+                    header += (
+                        f"\n\n💡 Previous session saved as **{_old_title}**. "
+                        f"Recover with: `/resume {_old_title}` or `/resume 1`"
+                    )
+            except Exception:
+                logger.debug("Could not read the previous session title for the /new hint", exc_info=True)
         # Telegram DM topic lane: rebind (chat_id, thread_id) → session_id so the next message uses
         # the fresh session instead of switching back to the old one.
         if await asyncio.to_thread(self._is_telegram_topic_lane, source) and new_entry is not None:
