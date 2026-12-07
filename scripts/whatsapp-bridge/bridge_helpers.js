@@ -588,7 +588,10 @@ export async function extractBridgeEvent({
     readReceiptKey: {
       remoteJid: msg.key.remoteJid || chatId,
       id: msg.key.id,
-      participant: msg.key.participant || senderId,
+      // DMs carry no participant on the original key. Adding the sender (as this used to) makes
+      // the receipt group-shaped, and WhatsApp silently ignores it — the DM stays unread. Groups
+      // keep the participant Baileys needs.
+      ...(msg.key.participant ? { participant: msg.key.participant } : {}),
       fromMe: Boolean(msg.key.fromMe),
     },
     timestamp: msg.messageTimestamp,
